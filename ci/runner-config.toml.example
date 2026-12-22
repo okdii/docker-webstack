@@ -1,0 +1,16 @@
+# /etc/gitlab-runner/config.toml di igate (10.20.68.150) (bahagian [[runners]] sahaja)
+# Dijana oleh `gitlab-runner register`; semak volumes selepas daftar.
+[[runners]]
+  name = "myprojek2igate 10.20.68.150"
+  url = "https://myprogit.icu.gov.my"
+  token = "glrt-xxxxxxxx"          # diisi automatik semasa register
+  tls-ca-file = "/etc/gitlab-runner/certs/myprogit.icu.gov.my.crt"
+  executor = "docker"
+  [runners.docker]
+    image = "alpine:latest"
+    privileged = false
+    volumes = [
+      "/cache",
+      "/var/run/docker.sock:/var/run/docker.sock",
+      "/opt/docker-webstack/projects:/opt/docker-webstack/projects",
+    ]

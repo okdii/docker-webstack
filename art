@@ -1,0 +1,13 @@
+#!/bin/bash
+# Guna: ./art <projek> [arahan artisan...]
+# Contoh: ./art laravel-demo migrate
+
+PROJECT="$1"
+shift
+
+if [ -z "$PROJECT" ]; then
+    echo "Guna: ./art <projek> [arahan artisan...]"
+    exit 1
+fi
+
+docker exec -it webstack-php84 php /var/www/projects/"$PROJECT"/artisan "$@"

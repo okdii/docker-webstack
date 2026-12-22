@@ -1,0 +1,74 @@
+# ==================================================================
+# PROD WEBSTACK (branch: prod) -> runner tag: myprojek2igate (igate, 10.20.68.150)
+# ------------------------------------------------------------------
+# Tampal ke .gitlab-ci.yml repo APP (MyProjek2.0) di GITEA, bukan di
+# GitLab: GitLab ialah pull mirror, suntingan di sana akan ditindih.
+# Runner berada di server webstack sendiri, jadi tiada SSH key atau
+# kubeconfig diperlukan dalam CI/CD Variables.
+# ==================================================================
+
+build_assets_igate:
+  stage: build
+  tags:
+    - myprojek2igate
+  image: node:22-alpine3.22
+  script:
+    - npm ci
+    - npm run build
+  artifacts:
+    paths:
+      - public/build/
+    expire_in: 1 hour
+  rules:
+    - if: $CI_COMMIT_BRANCH == "prod"
+
+deploy_igate:
+  stage: deploy
+  needs: [build_assets_igate]
+  tags:
+    - myprojek2igate
+  image: docker:cli
+  resource_group: igate
+  environment:
+    name: igate
+    url: http://10.20.68.150
+  variables:
+    APP_PATH: /opt/docker-webstack/projects/myprojek2.0
+    APP_IN_PHP: /var/www/projects/myprojek2.0
+    PHP: webstack-php84
+  before_script:
+    - apk add --no-cache rsync
+  script:
+    # 1. Langkau jika commit ini sudah di-deploy (schedule jalan setiap 5 minit)
+    - |
+      if [ "$(cat $APP_PATH/.last_deployed_commit 2>/dev/null)" = "$CI_COMMIT_SHA" ]; then
+        echo "Tiada perubahan, langkau"; exit 0
+      fi
+    # 2. Salin kod ke projects/myprojek2.0 sebagai www-data (uid 33)
+    - |
+      rsync -a --delete --chown=33:33 \
+        --exclude='/.git' --exclude='/node_modules' --exclude='/vendor' \
+        --exclude='/.env' --exclude='/nginx.conf' \
+        --exclude='/.last_deployed_commit' \
+        --exclude='/storage' --exclude='/bootstrap/cache/*' \
+        --exclude='/public/storage' --exclude='/public/document' \
+        ./ $APP_PATH/
+    # 3. Composer + artisan di dalam container php84
+    - |
+      docker exec -w $APP_IN_PHP $PHP sh -c '
+        set -e
+        mkdir -p storage/framework/cache/data storage/framework/sessions \
+                 storage/framework/views storage/logs storage/app/public
+        composer install --no-dev --optimize-autoloader --no-interaction
+        php artisan migrate --force
+        php artisan config:cache
+        php artisan route:cache
+        php artisan view:cache
+        php artisan storage:link || true
+      '
+    # 4. Reload PHP-FPM dengan lembut (kosongkan OPcache)
+    - docker exec $PHP sh -c 'kill -USR2 1'
+    # 5. Penanda ditulis DI HUJUNG: jika gagal di atas, larian seterusnya cuba semula
+    - echo "$CI_COMMIT_SHA" > $APP_PATH/.last_deployed_commit
+  rules:
+    - if: $CI_COMMIT_BRANCH == "prod"

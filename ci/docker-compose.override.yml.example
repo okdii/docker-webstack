@@ -1,0 +1,17 @@
+# /opt/docker-webstack/docker-compose.override.yml  (igate SAHAJA, bukan dalam laptop)
+# Compose membaca fail ini secara automatik bersama docker-compose.yml.
+# Storage Laravel MyProjek2.0 datang dari GlusterFS di /mnt/mypro2files,
+# sama seperti pod Kubernetes:
+#   storage                    <- /mnt/mypro2files/myprojek2files
+#   storage/app/public/document <- /mnt/mypro2files/public/document  (dokumen sistem 1.0)
+services:
+  php84:
+    volumes:
+      - /mnt/mypro2files/myprojek2files:/var/www/projects/myprojek2.0/storage
+      - /mnt/mypro2files/public/document:/var/www/projects/myprojek2.0/storage/app/public/document
+
+  nginx:
+    volumes:
+      # nginx hanya perlu fail awam (public/storage -> storage/app/public), baca sahaja
+      - /mnt/mypro2files/myprojek2files/app/public:/var/www/projects/myprojek2.0/storage/app/public:ro
+      - /mnt/mypro2files/public/document:/var/www/projects/myprojek2.0/storage/app/public/document:ro
